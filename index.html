@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI To-Do List</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen flex flex-col items-center p-6">
+  <h1 class="text-3xl font-bold text-blue-600 mb-6">AI To-Do List</h1>
+
+  <!-- Form Tambah/Edit -->
+  <form id="task-form" class="bg-white shadow p-4 rounded w-full max-w-md mb-6">
+    <input type="hidden" id="edit-index" />
+    <label class="block mb-2">Judul</label>
+    <input type="text" id="title" class="border p-2 w-full mb-4 rounded" placeholder="Nama tugas..." required>
+
+    <label class="block mb-2">Kategori</label>
+    <select id="category" class="border p-2 w-full mb-4 rounded">
+      <option value="Umum">Umum</option>
+      <option value="Pekerjaan">Pekerjaan</option>
+      <option value="Pribadi">Pribadi</option>
+    </select>
+
+    <label class="block mb-2">Deadline</label>
+    <input type="date" id="deadline" class="border p-2 w-full mb-4 rounded">
+
+    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 w-full">Simpan</button>
+  </form>
+
+  <!-- Filter -->
+  <div class="flex gap-2 mb-4">
+    <select id="filter" class="border p-2 rounded">
+      <option value="all">Semua</option>
+      <option value="done">Selesai</option>
+      <option value="pending">Belum Selesai</option>
+    </select>
+    <button id="export-btn" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">Export JSON</button>
+  </div>
+
+  <!-- Daftar Tugas -->
+  <ul id="task-list" class="w-full max-w-md"></ul>
+
+  <script>
+    const form = document.getElementById("task-form");
+    const taskList = document.getElementById("task-list");
+    const filter = document.getElementById("filter");
+    const exportBtn = document.getElementById("export-btn");
+
+    let tasks = JSON.parse(localStorage.getItem("tasks") || "[]");
+
+    function saveTasks() {
+      localStorage.setItem("tasks", JSON.stringify(tasks));
+      renderTasks();
+    }
+
+    function renderTasks() {
+      taskList.innerHTML = "";
+      let filtered = tasks;
+      if (filter.value === "done") filtered = tasks.filter(t => t.done);
+      if (filter.value === "pending") filtered = tasks.filter(t => !t.done);
+
+      filtered.forEach((task, index) => {
+        const li = document.createElement("li");
+        li.className = "bg-white shadow p-4 mb-2 rounded flex justify-between items-center";
+        li.innerHTML = `
+          <div>
+            <h3 class="${task.done ? 'line-through text-gray-500' : ''} font-semibold">${task.title}</h3>
+            <p class="text-sm text-gray-600">${task.category} • ${task.deadline || "No deadline"}</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="toggleDone(${index})" class="px-2 py-1 bg-yellow-500 text-white rounded">${task.done ? 'Undo' : 'Done'}</button>
+            <button onclick="editTask(${index})" class="px-2 py-1 bg-blue-500 text-white rounded">Edit</button>
+            <button onclick="deleteTask(${index})" class="px-2 py-1 bg-red-500 text-white rounded">Hapus</button>
+          </div>
+        `;
+        taskList.appendChild(li);
+      });
+    }
+
+    function toggleDone(index) {
+      tasks[index].done = !tasks[index].done;
+      saveTasks();
+    }
+
+    function editTask(index) {
+      document.getElementById("title").value = tasks[index].title;
+      document.getElementById("category").value = tasks[index].category;
+      document.getElementById("deadline").value = tasks[index].deadline;
+      document.getElementById("edit-index").value = index;
+    }
+
+    function deleteTask(index) {
+      tasks.splice(index, 1);
+      saveTasks();
+    }
+
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const title = document.getElementById("title").value.trim();
+      const category = document.getElementById("category").value;
+      const deadline = document.getElementById("deadline").value;
+      const editIndex = document.getElementById("edit-index").value;
+
+      if (editIndex) {
+        tasks[editIndex] = { title, category, deadline, done: tasks[editIndex].done };
+        document.getElementById("edit-index").value = "";
+      } else {
+        tasks.push({ title, category, deadline, done: false });
+      }
+      form.reset();
+      saveTasks();
+    });
+
+    filter.addEventListener("change", renderTasks);
+
+    exportBtn.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(tasks, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "tasks.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    renderTasks();
+  </script>
+</body>
+</html>
